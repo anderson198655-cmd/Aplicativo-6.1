@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+    <meta name="theme-color" content="#1b5e20">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AOC Forest Pro">
+    <title>AOC Forest Pro | Sistema de Monitoramento Silvicultural</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a2f1a 0%, #1a4d2a 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 10000;
+            padding: 8px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+            transition: transform 0.3s ease;
+            transform: translateY(-100%);
+        }
+        .connection-status.show { transform: translateY(0); }
+        .connection-status.online { background: #4caf50; color: white; }
+        .connection-status.offline { background: #ff9800; color: white; }
+
+        .auth-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            background: rgba(0,0,0,0.5);
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .auth-card {
+            background: linear-gradient(145deg, #ffffff, #f8fdf5);
+            border-radius: 48px;
+            padding: clamp(24px, 6vw, 48px) clamp(20px, 5vw, 40px);
+            width: 100%;
+            max-width: 460px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+            animation: slideUp 0.5s ease;
+            margin: auto;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .auth-logo {
+            text-align: center;
+            font-size: clamp(50px, 15vw, 80px);
+            margin-bottom: 12px;
+            animation: pulse 3s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .digital-clock {
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-size: clamp(1.3rem, 5vw, 2rem);
+            font-weight: 700;
+            color: #1b5e20;
+            background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+            padding: 12px 16px;
+            border-radius: 60px;
+            margin: 16px 0;
+            letter-spacing: 2px;
+        }
+
+        .date-display {
+            text-align: center;
+            font-size: clamp(0.7rem, 3vw, 0.85rem);
+            color: #557c55;
+            margin-top: 5px;
+            font-weight: 500;
+        }
+
+        .input-modern {
+            width: 100%;
+            padding: 14px 18px;
+            margin: 8px 0;
+            border: 2px solid #e2ecd9;
+            border-radius: 40px;
+            font-size: 16px;
+            background: #fefef8;
+            -webkit-appearance: none;
+        }
+
+        .btn-auth {
+            width: 100%;
+            background: linear-gradient(135deg, #1b5e20, #2e7d32);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 16px;
+            margin-top: 12px;
+            cursor: pointer;
+        }
+        .btn-auth:active { opacity: 0.8; }
+
+        .app-wrapper {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            background: linear-gradient(135deg, #e8f3e4 0%, #d4e8cc 100%);
+        }
+
+        .top-bar {
+            background: linear-gradient(135deg, #0a2f1a 0%, #1a4d2a 100%);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .app-title {
+            font-size: clamp(0.9rem, 4vw, 1.2rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, #d4f5c2, #a8e6a0);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .user-area {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        .status-online { background: #4caf50; color: white; }
+        .status-offline { background: #ff9800; color: white; }
+
+        .logout-btn {
+            background: rgba(255,255,255,0.15);
+            border: none;
+            padding: 6px 14px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .main-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar-pro {
+            width: 260px;
+            background: rgba(255,255,255,0.98);
+            border-right: 1px solid rgba(76,175,80,0.2);
+            overflow-y: auto;
+            padding: 12px 8px;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            margin: 3px 0;
+            border-radius: 28px;
+            font-weight: 500;
+            color: #2c4b2c;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .menu-item.active {
+            background: linear-gradient(135deg, #1b5e20, #2e7d32);
+            color: white;
+        }
+        .menu-item:active { opacity: 0.7; }
+
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .card-pro {
+            background: rgba(255,255,255,0.95);
+            border-radius: 28px;
+            padding: 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .section-title {
+            font-size: clamp(1.1rem, 5vw, 1.4rem);
+            font-weight: 700;
+            color: #1d4327;
+            margin-bottom: 16px;
+            border-left: 5px solid #4caf50;
+            padding-left: 12px;
+        }
+
+        .form-group { margin-bottom: 14px; }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            color: #2c5e2a;
+            margin-bottom: 5px;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #cfdec5;
+            border-radius: 28px;
+            font-size: 14px;
+            background: #fefef7;
+            -webkit-appearance: none;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #226633, #2e7d32);
+            border: none;
+            padding: 10px 18px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        button:active { opacity: 0.8; }
+
+        .btn-undo { background: linear-gradient(135deg, #ff9800, #f57c00); }
+        .btn-confirm { background: linear-gradient(135deg, #4caf50, #2e7d32); }
+        .btn-dds { background: linear-gradient(135deg, #2196f3, #1976d2); }
+        .btn-dna { background: linear-gradient(135deg, #9c27b0, #7b1fa2); }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 10px;
+        }
+        .stat-card {
+            background: linear-gradient(145deg, #eef5e9, #e3ecd9);
+            border-radius: 20px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stat-number { font-size: clamp(1.3rem, 5vw, 1.8rem); font-weight: 800; color: #1f6e2f; }
+
+        .records-list {
+            max-height: 240px;
+            overflow-y: auto;
+            margin-top: 14px;
+            background: #fafcf7;
+            border-radius: 20px;
+            padding: 6px;
+        }
+        .record-item {
+            background: white;
+            padding: 10px 12px;
+            border-radius: 28px;
+            margin-bottom: 6px;
+            border-left: 4px solid #6fbf4c;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .record-actions button {
+            padding: 4px 10px;
+            font-size: 10px;
+            background: #ddd;
+            color: #333;
+        }
+
+        .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+        .toast-notify {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: #1e2a1c;
+            color: white;
+            padding: 12px 16px;
+            border-radius: 50px;
+            z-index: 3000;
+            animation: fadeOut 2.5s forwards;
+            text-align: center;
+            font-size: 13px;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 0; transform: translateY(20px); }
+            15% { opacity: 1; transform: translateY(0); }
+            85% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+
+        .back-button {
+            position: fixed;
+            bottom: 16px;
+            left: 16px;
+            background: #1b5e20;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-size: 12px;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .confirm-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 4000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .confirm-dialog {
+            background: white;
+            padding: 24px;
+            border-radius: 40px;
+            text-align: center;
+            max-width: 300px;
+            width: 100%;
+        }
+
+        .image-preview { margin-top: 12px; text-align: center; }
+        .image-preview img { max-width: 100%; max-height: 150px; border-radius: 20px; }
+
+        @media (max-width: 550px) {
+            .sidebar-pro { width: 70px; padding: 8px 4px; }
+            .menu-item span:not(.menu-icon) { display: none; }
+            .menu-item { justify-content: center; padding: 10px 6px; }
+            .menu-icon { font-size: 1.3rem; }
+            .form-row-2, .form-row-3 { grid-template-columns: 1fr; }
+            .back-button { bottom: 12px; left: 12px; padding: 6px 12px; font-size: 10px; }
+        }
+
+        @media (min-width: 551px) and (max-width: 900px) {
+            .sidebar-pro { width: 180px; }
+            .menu-item span { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="connectionStatus" class="connection-status"></div>
+
+<div id="authScreen" class="auth-container">
+    <div class="auth-card">
+        <div class="auth-logo">🌲🌳🌿</div>
+        <h1 id="authTitle" style="font-size: clamp(1.3rem, 6vw, 1.8rem);">AOC Forest Pro</h1>
+        <div id="authSubtitle" class="auth-sub" style="color:#5a7c4a;font-size:13px;text-align:center;margin-bottom:16px;">Sistema de Monitoramento Silvicultural</div>
+        <div class="digital-clock" id="digitalClock">--:--:--</div>
+        <div class="date-display" id="dateDisplay"></div>
+        <input type="text" id="authUser" class="input-modern" placeholder="Usuário">
+        <input type="password" id="authPass" class="input-modern" placeholder="Senha">
+        <input type="password" id="authConfirmPass" class="input-modern" placeholder="Confirmar senha" style="display:none;">
+        <button id="authPrimaryBtn" class="btn-auth">🔐 ENTRAR</button>
+        <button id="authSecondaryBtn" class="btn-auth" style="background:#3c6e3c;">📝 CRIAR CONTA</button>
+        <div id="authMessage" style="color:#d32f2f;font-size:12px;text-align:center;margin-top:12px;"></div>
+        <div class="toggle-mode" id="toggleModeBtn" style="text-align:center;margin-top:16px;color:#557c55;cursor:pointer;font-size:13px;">Não tem conta? Cadastre-se</div>
+        <div style="margin-top:16px; font-size:10px; text-align:center; color:#7f9a6e;">✅ Offline First | Dados Locais | PWA</div>
+    </div>
+</div>
+
+<div id="appMain" class="app-wrapper">
+    <div class="top-bar">
+        <div class="app-title">🌿 AOC Forest Pro</div>
+        <div class="user-area">
+            <span id="statusBadge" class="status-badge status-online">🟢 Online</span>
+            <span id="currentUserName" style="font-size:13px;">Usuário</span>
+            <button id="logoutBtn" class="logout-btn">Sair</button>
+        </div>
+    </div>
+    <div class="main-layout">
+        <div class="sidebar-pro" id="sidebarMenu">
+            <div class="menu-item active" data-view="dashboard">📊 <span>Dashboard</span></div>
+            <div class="menu-item" data-view="fazendas">🏡 <span>Fazendas</span></div>
+            <div class="menu-item" data-view="talhoes">🌾 <span>Talhões</span></div>
+            <div class="menu-item" data-view="especies">🌲 <span>Espécies</span></div>
+            <div class="menu-item" data-view="formigas">🐜 <span>Formigas</span></div>
+            <div class="menu-item" data-view="pragas">🦋 <span>Pragas</span></div>
+            <div class="menu-item" data-view="erosao">🌊 <span>Erosões</span></div>
+            <div class="menu-item" data-view="incendios">🔥 <span>Incêndios</span></div>
+            <div class="menu-item" data-view="geadas">❄️ <span>Geadas</span></div>
+            <div class="menu-item" data-view="dds">🛡️ <span>DDS</span></div>
+            <div class="menu-item" data-view="dna">👁️ <span>DNA</span></div>
+            <div class="menu-item" data-view="inventario">📏 <span>Inventário</span></div>
+            <div class="menu-item" data-view="gps">📍 <span>GPS</span></div>
+            <div class="menu-item" data-view="camera">📸 <span>Fotos</span></div>
+            <div class="menu-item" data-view="backup">💾 <span>Backup</span></div>
+            <div class="menu-item" data-view="relatorio">📑 <span>Relatórios</span></div>
+        </div>
+        <div class="content-area" id="dynamicContent"></div>
+    </div>
+    <button class="back-button" id="backToMenuBtn">← Menu</button>
+</div>
+
+<script>
+    // ==================== CONEXÃO ====================
+    let isOnline = navigator.onLine;
+    const connDiv = document.getElementById('connectionStatus');
+    const statusBadge = document.getElementById('statusBadge');
+    
+    function updateConn() {
+        isOnline = navigator.onLine;
+        if(connDiv) {
+            connDiv.className = `connection-status ${isOnline ? 'online' : 'offline'} show`;
+            connDiv.innerText = isOnline ? '🟢 Conectado - Sincronização ativa' : '🟡 Modo offline - Dados locais';
+            setTimeout(() => connDiv.classList.remove('show'), 2500);
+        }
+        if(statusBadge) {
+            statusBadge.innerHTML = isOnline ? '🟢 Online' : '🟡 Offline';
+            statusBadge.className = `status-badge ${isOnline ? 'status-online' : 'status-offline'}`;
+        }
+        localStorage.setItem('app_online', isOnline);
+    }
+    window.addEventListener('online', updateConn);
+    window.addEventListener('offline', updateConn);
+    updateConn();
+    
+    // ==================== RELÓGIO ====================
+    function updateClock() {
+        const now = new Date();
+        const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+        if(document.getElementById('digitalClock')) document.getElementById('digitalClock').innerText = time;
+        if(document.getElementById('dateDisplay')) {
+            document.getElementById('dateDisplay').innerText = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+    
+    // ==================== SISTEMA DE CONFIRMAÇÃO/DESFAZER ====================
+    let lastAction = null;
+    
+    function showConfirm(msg, onYes) {
+        const ov = document.createElement('div');
+        ov.className = 'confirm-overlay';
+        ov.innerHTML = `<div class="confirm-dialog"><h3 style="color:#1b5e20;margin-bottom:12px;">Confirmar</h3><p style="margin-bottom:16px;">${msg}</p><div style="display:flex;gap:10px;justify-content:center;"><button id="confirmYes" style="background:#4caf50;">✓ Sim</button><button id="confirmNo" style="background:#f44336;">✗ Não</button></div></div>`;
+        document.body.appendChild(ov);
+        document.getElementById('confirmYes').onclick = () => { ov.remove(); onYes(); };
+        document.getElementById('confirmNo').onclick = () => { ov.remove(); showToast("Cancelado"); };
+    }
+    
+    function saveUndo(key, id, old) { lastAction = { key, id, old }; setTimeout(() => { lastAction = null; }, 30000); }
+    function undoLast() {
+        if(lastAction) {
+            const list = getData(lastAction.key);
+            const idx = list.findIndex(i => i.id === lastAction.id);
+            if(idx !== -1) { list[idx] = lastAction.old; setData(lastAction.key, list); showToast("↩️ Ação desfeita!"); loadView(currentView); }
+            else showToast("Erro ao desfazer");
+        } else showToast("Nada para desfazer");
+    }
+    
+    function deleteRecord(key, id, val) {
+        showConfirm(`Excluir registro?\n"${val.substring(0,50)}..."`, () => {
+            const list = getData(key);
+            const item = list.find(i => i.id === id);
+            if(item) { saveUndo(key, id, item); setData(key, list.filter(i => i.id !== id)); showToast("🗑️ Excluído! Use Desfazer."); loadView(currentView); }
+        });
+    }
+    
+    // ==================== AUTENTICAÇÃO ====================
+    const USERS_KEY = 'aoc_users_pro';
+    const SESSION_KEY = 'aoc_session_pro';
+    
+    function initUsers() {
+        if(!localStorage.getItem(USERS_KEY)) {
+            localStorage.setItem(USERS_KEY, JSON.stringify([{ username: "admin", password: btoa("admin123"), name: "Administrador" }]));
+        }
+    }
+    function register(u, p) {
+        if(!u.trim() || !p.trim()) return { ok: false, msg: "Preencha todos os campos" };
+        if(p.length < 4) return { ok: false, msg: "Senha mínima 4 caracteres" };
+        const users = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+        if(users.find(u2 => u2.username === u)) return { ok: false, msg: "Usuário já existe" };
+        users.push({ username: u, password: btoa(p), name: u });
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+        return { ok: true, msg: "Conta criada! Faça login." };
+    }
+    function login(u, p) {
+        const users = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+        const user = users.find(u2 => u2.username === u && u2.password === btoa(p));
+        if(user) { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ logged: true, user: u, name: user.name })); return true; }
+        return false;
+    }
+    function isLogged() { const s = sessionStorage.getItem(SESSION_KEY); if(s) try{ return JSON.parse(s).logged; }catch(e){} return false; }
+    function getUser() { const s = sessionStorage.getItem(SESSION_KEY); if(s) try{ return JSON.parse(s); }catch(e){} return null; }
+    function doLogout() { sessionStorage.removeItem(SESSION_KEY); document.getElementById('appMain').style.display = 'none'; document.getElementById('authScreen').style.display = 'flex'; }
+    
+    // ==================== STORAGE ====================
+    const STORES = {
+        fazendas: 'aoc_fazendas', talhoes: 'aoc_talhoes', especies: 'aoc_especies',
+        formigas: 'aoc_formigas', pragas: 'aoc_pragas', erosao: 'aoc_erosao',
+        incendios: 'aoc_incendios', geadas: 'aoc_geadas', dds: 'aoc_dds',
+        dna: 'aoc_dna', inventario: 'aoc_inventario', gps: 'aoc_gps', fotos: 'aoc_fotos'
+    };
+    
+    function getData(k) { const r = localStorage.getItem(k); if(!r) return []; try{ return JSON.parse(r); }catch(e){ return []; } }
+    function setData(k, d) { localStorage.setItem(k, JSON.stringify(d)); }
+    function addRecord(k, v, extra = {}) {
+        const list = getData(k);
+        const newItem = { id: Date.now(), value: v, timestamp: new Date().toISOString(), ...extra };
+        list.push(newItem);
+        setData(k, list);
+        saveUndo(k, newItem.id, newItem);
+        showToast("✅ Registrado!");
+        return newItem;
+    }
+    function showToast(msg) { const t = document.createElement('div'); t.className = 'toast-notify'; t.innerText = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2500); }
+    
+    // ==================== RENDER ====================
+    let currentView = 'dashboard';
+    window.deleteRecord = deleteRecord;
+    window.undoLast = undoLast;
+    
+    function refreshList(containerId, storeKey, formatter) {
+        const c = document.getElementById(containerId);
+        if(!c) return;
+        const data = getData(storeKey);
+        if(data.length === 0) { c.innerHTML = '<div class="record-item">📭 Nenhum registro</div>'; return; }
+        c.innerHTML = data.map(item => `<div class="record-item"><div style="flex:1">${formatter(item)}<br><small style="color:#888;">${new Date(item.timestamp).toLocaleString()}</small></div><div class="record-actions"><button onclick="deleteRecord('${storeKey}', ${item.id}, \`${(item.value || '').replace(/`/g, '\\`')}\`)">🗑️</button></div></div>`).join('');
+    }
+    
+    // DASHBOARD
+    function renderDashboard() {
+        const s = {
+            f: getData(STORES.fazendas).length, t: getData(STORES.talhoes).length, e: getData(STORES.especies).length,
+            fm: getData(STORES.formigas).length, p: getData(STORES.pragas).length, er: getData(STORES.erosao).length,
+            i: getData(STORES.incendios).length, g: getData(STORES.geadas).length, d: getData(STORES.dds).length, dna: getData(STORES.dna).length
+        };
+        return `<div class="card-pro"><div class="section-title">📊 Dashboard</div><div class="stats-grid"><div class="stat-card"><div class="stat-number">${s.f}</div><div>Fazendas</div></div><div class="stat-card"><div class="stat-number">${s.t}</div><div>Talhões</div></div><div class="stat-card"><div class="stat-number">${s.e}</div><div>Espécies</div></div><div class="stat-card"><div class="stat-number">${s.fm}</div><div>Formigas</div></div><div class="stat-card"><div class="stat-number">${s.p}</div><div>Pragas</div></div><div class="stat-card"><div class="stat-number">${s.er}</div><div>Erosões</div></div><div class="stat-card"><div class="stat-number">${s.i}</div><div>Incêndios</div></div><div class="stat-card"><div class="stat-number">${s.g}</div><div>Geadas</div></div><div class="stat-card"><div class="stat-number">${s.d}</div><div>DDS</div></div><div class="stat-card"><div class="stat-number">${s.dna}</div><div>DNA</div></div></div><div class="btn-group" style="margin-top:16px;"><button id="undoBtnDash" class="btn-undo">↩️ Desfazer</button></div><div style="background:#e8f5e9;border-radius:20px;padding:12px;margin-top:16px;text-align:center;font-size:12px;">📱 ${isOnline ? 'Online - Sincronizado' : 'Offline - Dados locais'}</div></div>`;
+    }
+    
+    // FORMIGAS - 20+ espécies
+    function renderFormigas() {
+        return `<div class="card-pro"><div class="section-title">🐜 Espécies de Formigas Cortadeiras</div><div class="form-group"><select id="formigaTipo"><option>Atta cephalotes (Saúva cabeça-de-fósforo)</option><option>Atta laevigata (Saúva-cabeça-de-ouro)</option><option>Atta sexdens (Saúva-limão)</option><option>Atta bisphaerica (Saúva-de-mato)</option><option>Atta capiguara (Saúva-parda)</option><option>Atta robusta (Saúva-cascuda)</option><option>Atta opaciceps (Saúva-cabeça-vermelha)</option><option>Acromyrmex crassispinus (Quenquém)</option><option>Acromyrmex lundii (Quenquém-do-sul)</option><option>Acromyrmex ambiguus (Quenquém-cabeça-fina)</option><option>Acromyrmex rugosus (Quenquém-rosado)</option><option>Acromyrmex coronatus (Quenquém-coroada)</option><option>Acromyrmex heyeri (Quenquém-negra)</option><option>Acromyrmex niger (Quenquém-preta)</option><option>Acromyrmex laticeps (Quenquém-cabeça-larga)</option><option>Trachymyrmex sp. (Formiga-cogumelo)</option><option>Sericomyrmex sp. (Formiga-jardineria)</option><option>Mycocepurus goeldii (Formiga-cega)</option><option>Cyphomyrmex sp. (Formiga-criadora)</option></select></div><div class="form-group"><select id="formigaNivel"><option>Leve 🟢</option><option>Moderado 🟡</option><option>Severo 🟠</option><option>Crítico 🔴</option></select></div><div class="form-group"><input type="text" id="formigaLocal" placeholder="Localização (talhão/coordenada)"></div><div class="form-group"><textarea id="formigaControle" rows="2" placeholder="Medida de controle adotada"></textarea></div><div class="btn-group"><button id="saveFormigaBtn" class="btn-confirm">✓ Registrar Formiga</button><button id="undoFormigaBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listFormigas" class="records-list"></div></div>`;
+    }
+    function bindFormigas() {
+        document.getElementById('saveFormigaBtn')?.addEventListener('click',()=>{
+            const tipo=document.getElementById('formigaTipo').value;
+            const nivel=document.getElementById('formigaNivel').value;
+            const local=document.getElementById('formigaLocal').value;
+            const controle=document.getElementById('formigaControle').value;
+            addRecord(STORES.formigas, `🐜 ${tipo} | Nível:${nivel} | Local:${local} | Controle:${controle}`);
+            document.getElementById('formigaLocal').value='';
+            document.getElementById('formigaControle').value='';
+            refreshList('listFormigas',STORES.formigas,i=>i.value);
+        });
+        refreshList('listFormigas',STORES.formigas,i=>i.value);
+    }
+    
+    // ESPÉCIES DE EUCALIPTO (13+ variedades)
+    function renderEspecies() {
+        return `<div class="card-pro"><div class="section-title">🌲 Espécies de Eucalipto</div><div class="form-group"><select id="especieNome"><option>Eucalyptus grandis (Eucalipto-grandis)</option><option>Eucalyptus urophylla (Eucalipto-urophylla)</option><option>Eucalyptus camaldulensis (Eucalipto-camaldulensis)</option><option>Eucalyptus citriodora (Eucalipto-citriodora)</option><option>Eucalyptus cloeziana (Eucalipto-cloeziana)</option><option>Eucalyptus dunnii (Eucalipto-dunnii)</option><option>Eucalyptus globulus (Eucalipto-globulus)</option><option>Eucalyptus saligna (Eucalipto-saligna)</option><option>Eucalyptus tereticornis (Eucalipto-tereticornis)</option><option>Eucalyptus viminalis (Eucalipto-viminalis)</option><option>Híbrido Urograndis (Urophylla x Grandis)</option><option>Híbrido Grancam (Grandis x Camaldulensis)</option><option>Corymbia citriodora (Ex-Eucalipto-citriodora)</option></select></div><div class="form-row-2"><div><input type="number" id="especieCiclo" placeholder="Ciclo de corte (anos)"></div><div><input type="number" id="especieProd" placeholder="Produtividade (m³/ha/ano)"></div></div><div class="form-group"><textarea id="especieObs" rows="2" placeholder="Observações (clima, solo, etc)"></textarea></div><div class="btn-group"><button id="saveEspecieBtn" class="btn-confirm">✓ Registrar Espécie</button><button id="undoEspecieBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listEspecies" class="records-list"></div></div>`;
+    }
+    function bindEspecies() {
+        document.getElementById('saveEspecieBtn')?.addEventListener('click',()=>{
+            const nome=document.getElementById('especieNome').value;
+            const ciclo=document.getElementById('especieCiclo').value;
+            const prod=document.getElementById('especieProd').value;
+            const obs=document.getElementById('especieObs').value;
+            addRecord(STORES.especies, `${nome} | Ciclo:${ciclo||'-'}anos | Prod:${prod||'-'}m³/ha/ano | ${obs}`);
+            document.getElementById('especieCiclo').value='';
+            document.getElementById('especieProd').value='';
+            document.getElementById('especieObs').value='';
+            refreshList('listEspecies',STORES.especies,i=>i.value);
+        });
+        refreshList('listEspecies',STORES.especies,i=>i.value);
+    }
+    
+    // PRAGAS GERAIS
+    function renderPragas() {
+        return `<div class="card-pro"><div class="section-title">🦋 Outras Pragas e Doenças</div><div class="form-group"><select id="pragaTipo"><option>Lagarta Desfolhadora (Thyrinteina arnobia)</option><option>Broca do Eucalipto (Phoracantha semipunctata)</option><option>Ferrugem do Eucalipto (Puccinia psidii)</option><option>Vespa-da-madeira (Sirex noctilio)</option><option>Percevejo-de-renda</option><option>Cigarrinha das pastagens</option><option>Cupim de montículo</option><option>Besouro serrador (Oncideres spp)</option><option>Psilídeo-de-concha (Glycaspis brimblecombei)</option><option>Tripes do eucalipto</option><option>Ácaro-plano</option><option>Nematoides</option></select></div><div class="form-group"><select id="pragaNivel"><option>Leve 🟢</option><option>Moderado 🟡</option><option>Severo 🟠</option><option>Crítico 🔴</option></select></div><div class="form-group"><input type="text" id="pragaLocal" placeholder="Localização"></div><div class="btn-group"><button id="savePragaBtn" class="btn-confirm">✓ Registrar Praga</button><button id="undoPragaBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listPragas" class="records-list"></div></div>`;
+    }
+    function bindPragas() {
+        document.getElementById('savePragaBtn')?.addEventListener('click',()=>{
+            const t=document.getElementById('pragaTipo').value;
+            const n=document.getElementById('pragaNivel').value;
+            const l=document.getElementById('pragaLocal').value;
+            addRecord(STORES.pragas, `${t} | Nível:${n} | Local:${l}`);
+            document.getElementById('pragaLocal').value='';
+            refreshList('listPragas',STORES.pragas,i=>i.value);
+        });
+        refreshList('listPragas',STORES.pragas,i=>i.value);
+    }
+    
+    // INCÊNDIOS (17 tipos)
+    function renderIncendios() {
+        return `<div class="card-pro"><div class="section-title">🔥 Incêndios Florestais</div><div class="form-group"><select id="incTipo"><option>Criminoso (Intencional)</option><option>Rede Elétrica / Curto-circuito</option><option>Raio (Causa Natural)</option><option>Bituca de Cigarro</option><option>Fogueira não Autorizada</option><option>Queimada Controlada Mal Executada</option><option>Equipamento Agrícola (faísca)</option><option>Efeito Lupa (Vidro)</option><option>Pirotécnicos / Fogos</option><option>Autocombustão (Vegetação)</option><option>Trilhos de Trem</option><option>Veículos Automotores</option><option>Descarga de Balão</option><option>Vandalismo</option><option>Extração Ilegal de Madeira</option><option>Acidente com Produtos Químicos</option><option>Queimada de pasto acidental</option></select></div><div class="form-row-2"><div><input type="text" id="incIntens" placeholder="Intensidade (Baixa/Média/Alta/Extrema)"></div><div><input type="number" id="incArea" placeholder="Área (ha)"></div></div><div class="form-group"><textarea id="incDesc" rows="2" placeholder="Descrição detalhada"></textarea></div><div class="btn-group"><button id="saveIncendioBtn" class="btn-confirm">✓ Registrar Incêndio</button><button id="undoIncendioBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listIncendios" class="records-list"></div></div>`;
+    }
+    function bindIncendios() {
+        document.getElementById('saveIncendioBtn')?.addEventListener('click',()=>{
+            const t=document.getElementById('incTipo').value;
+            const i=document.getElementById('incIntens').value;
+            const a=document.getElementById('incArea').value;
+            const d=document.getElementById('incDesc').value;
+            addRecord(STORES.incendios, `${t} | ${i} | Área:${a||0}ha | ${d}`);
+            document.getElementById('incIntens').value='';
+            document.getElementById('incArea').value='';
+            document.getElementById('incDesc').value='';
+            refreshList('listIncendios',STORES.incendios,i=>i.value);
+        });
+        refreshList('listIncendios',STORES.incendios,i=>i.value);
+    }
+    
+    // GEADAS (13 tipos)
+    function renderGeadas() {
+        return `<div class="card-pro"><div class="section-title">❄️ Geadas</div><div class="form-group"><select id="geadaTipo"><option>Geada Branca (Radiante)</option><option>Geada Negra (Advectiva)</option><option>Geada de Vento (Wind Frost)</option><option>Geada de Convecção</option><option>Inversão Térmica</option><option>Geada de Estiagem (Dry Frost)</option><option>Geada de Primavera (Late Spring)</option><option>Geada de Outono (Early Fall)</option><option>Geada de Montanha (Alpine)</option><option>Geada de Vale (Valley Frost)</option><option>Geada de Bosque (Forest Frost)</option><option>Geada de Solos Expostos</option><option>Geada de Clareira (Clear-cut)</option></select></div><div class="form-row-2"><div><input type="number" id="geadaTemp" placeholder="Temperatura (°C)"></div><div><input type="number" id="geadaArea" placeholder="Área (ha)"></div></div><div class="form-group"><select id="geadaSeveridade"><option>Leve - Danos superficiais 🟢</option><option>Moderada - Danos em folhas 🟡</option><option>Severa - Danos em galhos 🟠</option><option>Extrema - Morte de plantas 🔴</option></select></div><div class="form-group"><textarea id="geadaDesc" rows="2" placeholder="Descrição dos danos"></textarea></div><div class="btn-group"><button id="saveGeadaBtn" class="btn-confirm">✓ Registrar Geada</button><button id="undoGeadaBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listGeadas" class="records-list"></div></div>`;
+    }
+    function bindGeadas() {
+        document.getElementById('saveGeadaBtn')?.addEventListener('click',()=>{
+            const t=document.getElementById('geadaTipo').value;
+            const temp=document.getElementById('geadaTemp').value;
+            const area=document.getElementById('geadaArea').value;
+            const sev=document.getElementById('geadaSeveridade').value;
+            const d=document.getElementById('geadaDesc').value;
+            addRecord(STORES.geadas, `${t} | ${temp}°C | Área:${area||0}ha | ${sev} | ${d}`);
+            document.getElementById('geadaTemp').value='';
+            document.getElementById('geadaArea').value='';
+            document.getElementById('geadaDesc').value='';
+            refreshList('listGeadas',STORES.geadas,i=>i.value);
+        });
+        refreshList('listGeadas',STORES.geadas,i=>i.value);
+    }
+    
+    // DDS
+    function renderDDS() {
+        return `<div class="card-pro"><div class="section-title">🛡️ DDS - Diálogo Diário de Segurança</div><div class="form-group"><input type="text" id="ddsTema" placeholder="Tema do DDS"></div><div class="form-group"><input type="text" id="ddsEquipe" placeholder="Equipe envolvida"></div><div class="form-group"><input type="text" id="ddsParticipantes" placeholder="Número de participantes"></div><div class="form-group"><textarea id="ddsConteudo" rows="2" placeholder="Conteúdo abordado"></textarea></div><div class="form-group"><textarea id="ddsAcoes" rows="2" placeholder="Ações acordadas / Compromissos"></textarea></div><div class="btn-group"><button id="saveDDSBtn" class="btn-dds">✓ Registrar DDS</button><button id="undoDDSBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listDDS" class="records-list"></div></div>`;
+    }
+    function bindDDS() {
+        document.getElementById('saveDDSBtn')?.addEventListener('click',()=>{
+            const tema=document.getElementById('ddsTema').value;
+            const equipe=document.getElementById('ddsEquipe').value;
+            const part=document.getElementById('ddsParticipantes').value;
+            const cont=document.getElementById('ddsConteudo').value;
+            const acoes=document.getElementById('ddsAcoes').value;
+            if(tema) addRecord(STORES.dds, `📌 Tema: ${tema} | Equipe: ${equipe} | Participantes: ${part} | ${cont} | Ações: ${acoes}`);
+            document.getElementById('ddsTema').value='';
+            document.getElementById('ddsEquipe').value='';
+            document.getElementById('ddsParticipantes').value='';
+            document.getElementById('ddsConteudo').value='';
+            document.getElementById('ddsAcoes').value='';
+            refreshList('listDDS',STORES.dds,i=>i.value);
+        });
+        refreshList('listDDS',STORES.dds,i=>i.value);
+    }
+    
+    // DNA
+    function renderDNA() {
+        return `<div class="card-pro"><div class="section-title">👁️ DNA - De Olho na Área</div><div class="form-group"><select id="dnaTipo"><option>Ronda de Rotina</option><option>Vistoria de Segurança</option><option>Inspeção de Equipamentos</option><option>Verificação de Fronteiras</option><option>Check-list Ambiental</option><option>Vistoria Pós-Evento</option></select></div><div class="form-group"><input type="text" id="dnaArea" placeholder="Área / Talhão vistoriado"></div><div class="form-group"><input type="text" id="dnaResponsavel" placeholder="Responsável pela vistoria"></div><div class="form-group"><textarea id="dnaOcorrencias" rows="2" placeholder="Ocorrências identificadas"></textarea></div><div class="form-group"><textarea id="dnaAcoes" rows="2" placeholder="Ações tomadas / Recomendações"></textarea></div><div class="btn-group"><button id="getGpsDNABtn" style="background:#2c5e2a;">📍 Marcar GPS</button><button id="saveDNABtn" class="btn-dna">✓ Registrar DNA</button><button id="undoDNABtn" class="btn-undo">↩️ Desfazer</button></div><div id="listDNA" class="records-list"></div></div>`;
+    }
+    function bindDNA() {
+        document.getElementById('getGpsDNABtn')?.addEventListener('click',()=>{
+            if(navigator.geolocation){
+                navigator.geolocation.getCurrentPosition(p=>{
+                    showToast(`📍 Localização: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`);
+                },()=>showToast("Permissão de GPS necessária"));
+            }
+        });
+        document.getElementById('saveDNABtn')?.addEventListener('click',()=>{
+            const tipo=document.getElementById('dnaTipo').value;
+            const area=document.getElementById('dnaArea').value;
+            const resp=document.getElementById('dnaResponsavel').value;
+            const ocor=document.getElementById('dnaOcorrencias').value;
+            const acoes=document.getElementById('dnaAcoes').value;
+            if(area) addRecord(STORES.dna, `👁️ ${tipo} | Área: ${area} | Resp: ${resp} | Ocorrências: ${ocor} | Ações: ${acoes}`);
+            document.getElementById('dnaArea').value='';
+            document.getElementById('dnaResponsavel').value='';
+            document.getElementById('dnaOcorrencias').value='';
+            document.getElementById('dnaAcoes').value='';
+            refreshList('listDNA',STORES.dna,i=>i.value);
+        });
+        refreshList('listDNA',STORES.dna,i=>i.value);
+    }
+    
+    // EROSÃO
+    function renderErosao() {
+        return `<div class="card-pro"><div class="section-title">🌊 Erosões e Voçorocas</div><div class="form-row-3"><input type="number" id="eAlt" placeholder="Altura(m)"><input type="number" id="eLar" placeholder="Largura(m)"><input type="number" id="eProf" placeholder="Profundidade(m)"></div><div class="form-group"><select id="eNivel"><option>Leve 🟢</option><option>Moderado 🟡</option><option>Médio 🟠</option><option>Crítico 🔴</option></select></div><div class="form-group"><textarea id="eDesc" rows="2" placeholder="Descrição do local"></textarea></div><div class="btn-group"><button id="saveErosaoBtn" class="btn-confirm">✓ Registrar Erosão</button><button id="undoErosaoBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listErosao" class="records-list"></div></div>`;
+    }
+    function bindErosao() {
+        document.getElementById('saveErosaoBtn')?.addEventListener('click',()=>{
+            const a=document.getElementById('eAlt').value||0;
+            const l=document.getElementById('eLar').value||0;
+            const p=document.getElementById('eProf').value||0;
+            const n=document.getElementById('eNivel').value;
+            const d=document.getElementById('eDesc').value;
+            addRecord(STORES.erosao, `Erosão: ${a}x${l}x${p}m | Nível:${n} | ${d}`);
+            document.getElementById('eAlt').value='';
+            document.getElementById('eLar').value='';
+            document.getElementById('eProf').value='';
+            document.getElementById('eDesc').value='';
+            refreshList('listErosao',STORES.erosao,i=>i.value);
+        });
+        refreshList('listErosao',STORES.erosao,i=>i.value);
+    }
+    
+    // Módulos básicos
+    function renderFazendas() { return `<div class="card-pro"><div class="section-title">🏡 Fazendas</div><input type="text" id="fazendaNome" placeholder="Nome da fazenda"><div class="form-group"><input type="text" id="fazendaLocal" placeholder="Município/Estado"></div><div class="btn-group"><button id="saveFazendaBtn" class="btn-confirm">✓ Salvar</button><button id="undoFazendaBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listFazendas" class="records-list"></div></div>`; }
+    function bindFazendas() { document.getElementById('saveFazendaBtn')?.addEventListener('click',()=>{ const n=document.getElementById('fazendaNome').value.trim(); const l=document.getElementById('fazendaLocal').value.trim(); if(n) addRecord(STORES.fazendas, `${n} | ${l}`); document.getElementById('fazendaNome').value=''; document.getElementById('fazendaLocal').value=''; refreshList('listFazendas',STORES.fazendas,i=>i.value); }); refreshList('listFazendas',STORES.fazendas,i=>i.value); }
+    
+    function renderTalhoes() { return `<div class="card-pro"><div class="section-title">🌾 Talhões</div><input type="text" id="talhaoNome" placeholder="Identificação do talhão"><div class="form-group"><input type="number" id="talhaoArea" placeholder="Área (ha)" step="0.1"></div><div class="btn-group"><button id="saveTalhaoBtn" class="btn-confirm">✓ Salvar</button><button id="undoTalhaoBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listTalhoes" class="records-list"></div></div>`; }
+    function bindTalhoes() { document.getElementById('saveTalhaoBtn')?.addEventListener('click',()=>{ const n=document.getElementById('talhaoNome').value.trim(); const a=document.getElementById('talhaoArea').value; if(n) addRecord(STORES.talhoes, `${n} | ${a}ha`); document.getElementById('talhaoNome').value=''; document.getElementById('talhaoArea').value=''; refreshList('listTalhoes',STORES.talhoes,i=>i.value); }); refreshList('listTalhoes',STORES.talhoes,i=>i.value); }
+    
+    function renderInventario() { return `<div class="card-pro"><div class="section-title">📏 Inventário Florestal</div><div class="form-row-2"><input type="number" id="invDap" placeholder="DAP (cm)" step="0.1"><input type="number" id="invAlt" placeholder="Altura (m)" step="0.1"></div><div class="btn-group"><button id="calcVolBtn">📐 Calcular Volume</button><button id="saveInvBtn" class="btn-confirm">✓ Salvar</button><button id="undoInvBtn" class="btn-undo">↩️ Desfazer</button></div><div id="listInventario" class="records-list"></div></div>`; }
+    function bindInventario() { document.getElementById('calcVolBtn')?.addEventListener('click',()=>{ const d=parseFloat(document.getElementById('invDap').value); const a=parseFloat(document.getElementById('invAlt').value); if(!isNaN(d)&&!isNaN(a)){ const vol=(Math.PI*Math.pow(d/100,2)*a*0.5).toFixed(3); showToast(`📊 Volume estimado: ${vol} m³`); } }); document.getElementById('saveInvBtn')?.addEventListener('click',()=>{ const d=document.getElementById('invDap').value; const a=document.getElementById('invAlt').value; if(d&&a) addRecord(STORES.inventario, `DAP: ${d}cm | Altura: ${a}m`); document.getElementById('invDap').value=''; document.getElementById('invAlt').value=''; refreshList('listInventario',STORES.inventario,i=>i.value); }); refreshList('listInventario',STORES.inventario,i=>i.value); }
+    
+    function renderGPS() { return `<div class="card-pro"><div class="section-title">📍 Geolocalização</div><button id="getGpsBtn">📡 Capturar Localização Atual</button><div id="gpsResult" class="records-list" style="margin-top:12px;"></div><div id="listGPS" class="records-list"></div></div>`; }
+    function bindGPS() { document.getElementById('getGpsBtn')?.addEventListener('click',()=>{ if(navigator.geolocation){ navigator.geolocation.getCurrentPosition(p=>{ const coord=`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; addRecord(STORES.gps, coord); document.getElementById('gpsResult').innerHTML=`<div class="record-item">📍 ${coord}</div>`; refreshList('listGPS',STORES.gps,i=>`📍 ${i.value}`); },()=>showToast("Permissão de GPS necessária")); } }); refreshList('listGPS',STORES.gps,i=>`📍 ${i.value}`); }
+    
+    let currentPhoto = null;
+    function renderCamera() { return `<div class="card-pro"><div class="section-title">📸 Evidências Fotográficas</div><input type="file" id="cameraFile" accept="image/*" capture="environment"><button id="savePhotoBtn">💾 Salvar Imagem</button><div id="photoPreview" class="image-preview"></div><div id="listFotos" class="records-list"></div></div>`; }
+    function bindCamera() { const file=document.getElementById('cameraFile'); if(file) file.onchange=(e)=>{ const f=e.target.files[0]; if(f){ const r=new FileReader(); r.onload=(ev)=>{ currentPhoto=ev.target.result; document.getElementById('photoPreview').innerHTML=`<img src="${currentPhoto}">`; }; r.readAsDataURL(f); } }; document.getElementById('savePhotoBtn')?.addEventListener('click',()=>{ if(currentPhoto){ const fotos=getData(STORES.fotos); fotos.push({base64:currentPhoto,timestamp:new Date().toISOString()}); setData(STORES.fotos,fotos); const a=document.createElement('a'); a.download=`foto_${Date.now()}.jpg`; a.href=currentPhoto; a.click(); showToast("📸 Foto salva!"); currentPhoto=null; file.value=''; refreshList('listFotos',STORES.fotos,()=>"📸 Foto"); } else showToast("Selecione uma foto primeiro"); }); refreshList('listFotos',STORES.fotos,()=>"📸 Foto"); }
+    
+    function renderBackup() { return `<div class="card-pro"><div class="section-title">💾 Backup e Sincronização</div><div style="background:#e8f5e9;border-radius:20px;padding:12px;margin-bottom:16px;text-align:center;font-size:12px;">💾 Dados armazenados localmente: ${(JSON.stringify(localStorage).length/1024).toFixed(0)} KB</div><div class="btn-group"><button id="exportBtn">📤 Exportar Dados</button><button id="importBtn">📥 Importar Backup</button><button id="clearBtn" style="background:#d32f2f;">⚠️ Limpar Todos os Dados</button></div></div>`; }
+    function bindBackup() { document.getElementById('exportBtn')?.addEventListener('click',()=>{ const all={}; for(let k in STORES) all[k]=getData(STORES[k]); const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`aoc_backup_${Date.now()}.json`; a.click(); showToast("Backup exportado"); }); document.getElementById('importBtn')?.addEventListener('click',()=>{ const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json'; inp.onchange=(e)=>{ const file=e.target.files[0]; const r=new FileReader(); r.onload=(ev)=>{ const data=JSON.parse(ev.target.result); for(let k in data) localStorage.setItem(k,JSON.stringify(data[k])); showToast("Dados importados"); loadView(currentView); }; r.readAsText(file); }; inp.click(); }); document.getElementById('clearBtn')?.addEventListener('click',()=>{ showConfirm("⚠️ APAGAR TODOS OS DADOS? Esta ação é irreversível!",()=>{ for(let k in STORES) localStorage.setItem(STORES[k],JSON.stringify([])); showToast("Todos os dados foram limpos"); loadView('dashboard'); }); }); }
+    
+    function renderRelatorio() { return `<div class="card-pro"><div class="section-title">📄 Relatórios Técnicos</div><div class="btn-group"><button id="reportCompletoBtn">📑 Relatório Completo</button><button id="reportDDSBtn">🛡️ Relatório DDS</button><button id="reportDNABtn">👁️ Relatório DNA</button></div></div>`; }
+    function bindReport() {
+        document.getElementById('reportCompletoBtn')?.addEventListener('click',()=>{
+            const html=`<html><head><title>Relatório AOC Forest Pro</title><style>body{font-family:sans-serif;padding:20px;}</style></head><body><h1>Relatório AOC Forest Pro</h1><p>Data: ${new Date().toLocaleString()}</p><p>Fazendas: ${getData(STORES.fazendas).length}</p><p>Espécies: ${getData(STORES.especies).length}</p><p>Formigas: ${getData(STORES.formigas).length}</p><p>Incêndios: ${getData(STORES.incendios).length}</p><p>Geadas: ${getData(STORES.geadas).length}</p><p>DDS: ${getData(STORES.dds).length}</p><p>DNA: ${getData(STORES.dna).length}</p><footer>AOC Forest Pro - Silvicultura de Precisão</footer><script>window.onload=()=>setTimeout(()=>window.print(),500);<\/script></body></html>`;
+            const blob=new Blob([html],{type:'application/pdf'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`relatorio_completo_${Date.now()}.pdf`; a.click(); showToast("PDF gerado");
+        });
+        document.getElementById('reportDDSBtn')?.addEventListener('click',()=>{
+            const dds=getData(STORES.dds);
+            const html=`<html><head><title>Relatório DDS</title><style>body{font-family:sans-serif;padding:20px;}</style></head><body><h1>Relatório DDS - Diálogo de Segurança</h1><p>Data: ${new Date().toLocaleString()}</p><p>Total de DDS realizados: ${dds.length}</p><ul>${dds.map(d=>`<li>${d.value}</li>`).join('')}</ul><script>window.onload=()=>setTimeout(()=>window.print(),500);<\/script></body></html>`;
+            const blob=new Blob([html],{type:'application/pdf'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`relatorio_dds_${Date.now()}.pdf`; a.click(); showToast("PDF gerado");
+        });
+        document.getElementById('reportDNABtn')?.addEventListener('click',()=>{
+            const dna=getData(STORES.dna);
+            const html=`<html><head><title>Relatório DNA</title><style>body{font-family:sans-serif;padding:20px;}</style></head><body><h1>Relatório DNA - De Olho na Área</h1><p>Data: ${new Date().toLocaleString()}</p><p>Total de vistorias: ${dna.length}</p><ul>${dna.map(d=>`<li>${d.value}</li>`).join('')}</ul><script>window.onload=()=>setTimeout(()=>window.print(),500);<\/script></body></html>`;
+            const blob=new Blob([html],{type:'application/pdf'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`relatorio_dna_${Date.now()}.pdf`; a.click(); showToast("PDF gerado");
+        });
+    }
+    
+    function loadView(view) {
+        currentView = view;
+        const panel = document.getElementById('dynamicContent');
+        if(view === 'dashboard') { panel.innerHTML = renderDashboard(); document.getElementById('undoBtnDash')?.addEventListener('click', undoLast); }
+        else if(view === 'fazendas') { panel.innerHTML = renderFazendas(); bindFazendas(); }
+        else if(view === 'talhoes') { panel.innerHTML = renderTalhoes(); bindTalhoes(); }
+        else if(view === 'especies') { panel.innerHTML = renderEspecies(); bindEspecies(); }
+        else if(view === 'formigas') { panel.innerHTML = renderFormigas(); bindFormigas(); }
+        else if(view === 'pragas') { panel.innerHTML = renderPragas(); bindPragas(); }
+        else if(view === 'erosao') { panel.innerHTML = renderErosao(); bindErosao(); }
+        else if(view === 'incendios') { panel.innerHTML = renderIncendios(); bindIncendios(); }
+        else if(view === 'geadas') { panel.innerHTML = renderGeadas(); bindGeadas(); }
+        else if(view === 'dds') { panel.innerHTML = renderDDS(); bindDDS(); }
+        else if(view === 'dna') { panel.innerHTML = renderDNA(); bindDNA(); }
+        else if(view === 'inventario') { panel.innerHTML = renderInventario(); bindInventario(); }
+        else if(view === 'gps') { panel.innerHTML = renderGPS(); bindGPS(); }
+        else if(view === 'camera') { panel.innerHTML = renderCamera(); bindCamera(); }
+        else if(view === 'backup') { panel.innerHTML = renderBackup(); bindBackup(); }
+        else if(view === 'relatorio') { panel.innerHTML = renderRelatorio(); bindReport(); }
+    }
+    
+    function startApp() {
+        document.getElementById('appMain').style.display = 'flex';
+        document.getElementById('authScreen').style.display = 'none';
+        const u = getUser();
+        document.getElementById('currentUserName').innerText = u?.name || u?.user || "Usuário";
+        loadView('dashboard');
+        document.querySelectorAll('.menu-item').forEach(m => {
+            m.addEventListener('click', () => { loadView(m.getAttribute('data-view')); document.querySelectorAll('.menu-item').forEach(m2 => m2.classList.remove('active')); m.classList.add('active'); });
+        });
+        document.getElementById('logoutBtn').onclick = () => doLogout();
+        document.getElementById('backToMenuBtn').onclick = () => loadView('dashboard');
+    }
+    
+    // AUTH
+    let loginMode = true;
+    function updateAuthUI() {
+        if(loginMode) {
+            document.getElementById('authTitle').innerText = "AOC Forest Pro";
+            document.getElementById('authSubtitle').innerText = "Sistema de Monitoramento Silvicultural";
+            document.getElementById('authConfirmPass').style.display = 'none';
+            document.getElementById('authPrimaryBtn').innerText = "🔐 ENTRAR";
+            document.getElementById('authSecondaryBtn').innerText = "📝 CRIAR CONTA";
+            document.getElementById('toggleModeBtn').innerText = "Não tem conta? Cadastre-se";
+        } else {
+            document.getElementById('authTitle').innerText = "Criar Conta";
+            document.getElementById('authSubtitle').innerText = "Cadastre-se para acessar";
+            document.getElementById('authConfirmPass').style.display = 'block';
+            document.getElementById('authPrimaryBtn').innerText = "✅ CADASTRAR";
+            document.getElementById('authSecondaryBtn').innerText = "← VOLTAR";
+            document.getElementById('toggleModeBtn').innerText = "Já tem conta? Faça login";
+        }
+        document.getElementById('authUser').value = '';
+        document.getElementById('authPass').value = '';
+        document.getElementById('authConfirmPass').value = '';
+        document.getElementById('authMessage').innerText = '';
+    }
+    
+    document.getElementById('authPrimaryBtn').onclick = () => {
+        const u = document.getElementById('authUser').value;
+        const p = document.getElementById('authPass').value;
+        if(loginMode) {
+            if(login(u, p)) startApp();
+            else document.getElementById('authMessage').innerText = "❌ Usuário ou senha inválidos!";
+        } else {
+            const c = document.getElementById('authConfirmPass').value;
+            if(p !== c) { document.getElementById('authMessage').innerText = "❌ Senhas não coincidem!"; return; }
+            const res = register(u, p);
+            document.getElementById('authMessage').innerText = res.msg;
+            if(res.ok) { loginMode = true; updateAuthUI(); }
+        }
+    };
+    document.getElementById('authSecondaryBtn').onclick = () => { loginMode = !loginMode; updateAuthUI(); };
+    document.getElementById('toggleModeBtn').onclick = () => { loginMode = !loginMode; updateAuthUI(); };
+    
+    initUsers();
+    if(isLogged()) startApp();
+    else { document.getElementById('appMain').style.display = 'none'; document.getElementById('authScreen').style.display = 'flex'; updateAuthUI(); }
+    
+    if('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW not registered')); }
+</script>
+</body>
+</html>
